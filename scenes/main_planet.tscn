@@ -1,4 +1,4 @@
-[gd_scene load_steps=23 format=3 uid="uid://c6blueplanetmain01"]
+[gd_scene load_steps=26 format=3 uid="uid://c6blueplanetmain01"]
 
 [ext_resource type="Script" path="res://core/planet_sphere.gd" id="1_planet"]
 [ext_resource type="Script" path="res://core/spherical_player.gd" id="2_player"]
@@ -19,6 +19,9 @@
 [ext_resource type="Script" path="res://rendering/north_blue_settlement_builder.gd" id="17_nbmesh"]
 [ext_resource type="Script" path="res://rendering/west_blue_settlement_builder.gd" id="18_wbmesh"]
 [ext_resource type="Script" path="res://rendering/south_blue_settlement_builder.gd" id="19_sbmesh"]
+[ext_resource type="Script" path="res://rendering/anime_vfx_and_style_director.gd" id="20_animevfx"]
+[ext_resource type="Script" path="res://rendering/anime_ocean_vfx.gd" id="21_animeocean"]
+[ext_resource type="Script" path="res://rendering/anime_character_and_ship_stylizer.gd" id="22_animestyle"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_blueplanet"]
 sky_top_color = Color(0.14, 0.42, 0.80, 1)
@@ -98,6 +101,15 @@ script = ExtResource("15_rmenc")
 
 [node name="EastBlueInteractableDirector" type="Node3D" parent="."]
 script = ExtResource("16_ebint")
+
+[node name="AnimeVFXAndStyleDirector" type="Node3D" parent="."]
+script = ExtResource("20_animevfx")
+
+[node name="AnimeOceanVFX" type="Node3D" parent="."]
+script = ExtResource("21_animeocean")
+
+[node name="AnimeCharacterAndShipStylizer" type="Node3D" parent="."]
+script = ExtResource("22_animestyle")
 
 [node name="BuoyantShipVessel" type="RigidBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, 0)

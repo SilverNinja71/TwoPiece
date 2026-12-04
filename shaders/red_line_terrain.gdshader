@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
+render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_toon, specular_toon;
 
 // Camera-relative 64-bit floating origin uniforms (32-bit GPU-safe offsets from R = 16,000,000.0m)
 uniform vec3 camera_relative_chunk_offset = vec3(0.0);
@@ -17,16 +17,17 @@ uniform float u_biome_volcanic : hint_range(0.0, 1.0) = 0.0;
 uniform float u_biome_totto_candy : hint_range(0.0, 1.0) = 0.0;
 uniform float u_biome_wano_ink : hint_range(0.0, 1.0) = 0.0;
 
-// Canonical Palette Colors
-uniform vec4 u_red_line_crimson_rock : source_color = vec4(0.56, 0.16, 0.11, 1.0);
-uniform vec4 u_red_line_ochre_strata : source_color = vec4(0.72, 0.32, 0.18, 1.0);
-uniform vec4 u_red_line_summit_grass : source_color = vec4(0.28, 0.44, 0.22, 1.0);
-uniform vec4 u_alabasta_sand : source_color = vec4(0.86, 0.72, 0.45, 1.0);
-uniform vec4 u_little_garden_jungle : source_color = vec4(0.14, 0.38, 0.16, 1.0);
-uniform vec4 u_drum_snow : source_color = vec4(0.92, 0.95, 0.98, 1.0);
-uniform vec4 u_volcanic_basalt : source_color = vec4(0.16, 0.13, 0.14, 1.0);
-uniform vec4 u_totto_confection : source_color = vec4(0.88, 0.56, 0.68, 1.0);
-uniform vec4 u_wano_ink_slate : source_color = vec4(0.18, 0.21, 0.24, 1.0);
+// Canonical Anime Palette Colors
+uniform vec4 u_red_line_crimson_rock : source_color = vec4(0.68, 0.18, 0.13, 1.0);
+uniform vec4 u_red_line_ochre_strata : source_color = vec4(0.84, 0.38, 0.19, 1.0);
+uniform vec4 u_red_line_summit_grass : source_color = vec4(0.32, 0.56, 0.24, 1.0);
+uniform vec4 u_alabasta_sand : source_color = vec4(0.92, 0.78, 0.46, 1.0);
+uniform vec4 u_little_garden_jungle : source_color = vec4(0.18, 0.52, 0.22, 1.0);
+uniform vec4 u_drum_snow : source_color = vec4(0.94, 0.97, 1.0, 1.0);
+uniform vec4 u_volcanic_basalt : source_color = vec4(0.18, 0.14, 0.16, 1.0);
+uniform vec4 u_totto_confection : source_color = vec4(0.94, 0.60, 0.74, 1.0);
+uniform vec4 u_wano_ink_slate : source_color = vec4(0.14, 0.16, 0.20, 1.0);
+uniform vec4 u_golden_rim_color : source_color = vec4(1.0, 0.86, 0.45, 1.0);
 
 varying vec3 v_rel_pos;
 varying vec3 v_local_normal;
@@ -53,7 +54,6 @@ void vertex() {
 	vec3 chunk_offset = camera_relative_chunk_offset + u_chunk_camera_offset;
 	vec3 local_pos = VERTEX + chunk_offset;
 
-	// Planetary spherical curvature drop relative to camera tangent horizon
 	vec3 up_dir = normalize(u_camera_planet_up);
 	vec3 horiz = local_pos - up_dir * dot(local_pos, up_dir);
 	float horiz_dist_sq = dot(horiz, horiz);
@@ -69,16 +69,18 @@ void fragment() {
 	vec3 up_dir = normalize(u_camera_planet_up);
 	float slope = 1.0 - clamp(abs(dot(normalize(v_local_normal), up_dir)), 0.0, 1.0);
 
-	// Procedural geological noise & sedimentary strata bands (for +10,000m Red Line cliffs)
 	float rock_noise = value_noise(v_rel_pos.xz * 0.025) * 0.6 + value_noise(v_rel_pos.xz * 0.11) * 0.4;
-	float strata_band = sin(v_local_alt_m * 0.045 + rock_noise * 4.2) * 0.5 + 0.5;
+	float strata_band = step(0.48, sin(v_local_alt_m * 0.045 + rock_noise * 4.2) * 0.5 + 0.5);
 
-	// Red Line sheer crimson sedimentary cliff blend (+10,000m plateau)
+	// Bold hand-inked contour lines along the +10,000m Red Line sedimentary strata
+	float strata_fract = fract(v_local_alt_m / 620.0 + rock_noise * 0.35);
+	float ink_contour = (1.0 - smoothstep(0.0, 0.08, min(strata_fract, 1.0 - strata_fract))) * smoothstep(0.25, 0.65, slope);
+
 	vec3 rl_rock = mix(u_red_line_crimson_rock.rgb, u_red_line_ochre_strata.rgb, strata_band);
+	rl_rock = mix(rl_rock, vec3(0.10, 0.03, 0.03), ink_contour * 0.85);
 	float plateau_top = smoothstep(9600.0, 10000.0, v_local_alt_m) * (1.0 - smoothstep(0.15, 0.45, slope));
-	vec3 red_line_col = mix(rl_rock, u_red_line_summit_grass.rgb, plateau_top * 0.75);
+	vec3 red_line_col = mix(rl_rock, u_red_line_summit_grass.rgb, plateau_top * 0.85);
 
-	// Island biome blend (Alabasta sand, Little Garden/Zou jungle, Drum/Ringo snow, Punk Hazard volcanic, Totto Land, Wano)
 	vec3 biome_col = u_little_garden_jungle.rgb;
 	biome_col = mix(biome_col, u_alabasta_sand.rgb, u_biome_sand);
 	biome_col = mix(biome_col, u_little_garden_jungle.rgb, u_biome_jungle);
@@ -86,21 +88,29 @@ void fragment() {
 	biome_col = mix(biome_col, u_volcanic_basalt.rgb, u_biome_volcanic);
 	biome_col = mix(biome_col, u_totto_confection.rgb, u_biome_totto_candy);
 
-	// Wano sumi-e ink-wash cliff edge darkening
-	float ink_rim = smoothstep(0.45, 0.85, slope) * u_biome_wano_ink;
-	biome_col = mix(biome_col, u_wano_ink_slate.rgb * 0.4, ink_rim);
+	float ink_rim = smoothstep(0.42, 0.82, slope) * max(u_biome_wano_ink, 0.25);
+	biome_col = mix(biome_col, u_wano_ink_slate.rgb, ink_rim * 0.65);
 
-	// High-altitude snow cap above +4,500m (Drum Rockies / Wano peaks / Elbaf)
 	float alt_snow = smoothstep(4200.0, 5200.0, v_local_alt_m) * (1.0 - u_red_line_mask) * (1.0 - slope * 0.7);
 	biome_col = mix(biome_col, u_drum_snow.rgb, alt_snow);
 
-	// Exposed cliff faces on islands show layered sedimentary rock
-	vec3 cliff_tint = mix(biome_col, rl_rock * 0.85, smoothstep(0.35, 0.75, slope) * 0.6);
-
+	vec3 cliff_tint = mix(biome_col, rl_rock * 0.9, smoothstep(0.35, 0.75, slope) * 0.65);
 	vec3 final_col = mix(cliff_tint, red_line_col, u_red_line_mask);
-	final_col *= (0.85 + 0.3 * rock_noise);
+	final_col *= (0.90 + 0.18 * step(0.5, rock_noise));
 
 	ALBEDO = final_col;
-	ROUGHNESS = mix(0.86, 0.42, u_biome_snow * (1.0 - slope));
+	ROUGHNESS = mix(0.84, 0.40, u_biome_snow * (1.0 - slope));
 	METALLIC = 0.02;
+}
+
+void light() {
+	// 3-band stepped anime cel-shading
+	float ndl = dot(NORMAL, LIGHT);
+	float cel_factor = ndl > 0.55 ? 1.05 : (ndl > 0.05 ? 0.74 : 0.40);
+	DIFFUSE_LIGHT += ALBEDO * LIGHT_COLOR * ATTENUATION * cel_factor;
+
+	// Warm golden anime rim highlight along sun-grazing edges
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	float rim_pop = step(0.58, rim * max(ndl + 0.35, 0.0));
+	SPECULAR_LIGHT += u_golden_rim_color.rgb * LIGHT_COLOR * ATTENUATION * rim_pop * 0.42;
 }
